@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>MortgageIQ — HMDA Data Quality</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+
+:root{
+  --bg0:#080b0f;
+  --bg1:#0d1117;
+  --bg2:#111820;
+  --bg3:#16202e;
+  --line:#1d2d3f;
+  --line2:#243547;
+  --accent:#00d4ff;
+  --accent2:#0095b3;
+  --green:#00e676;
+  --green2:#00a854;
+  --amber:#ffb300;
+  --red:#ff5252;
+  --text:#c9d6e3;
+  --text2:#7a9ab5;
+  --text3:#4a6a85;
+  --mono:'IBM Plex Mono',monospace;
+  --sans:'IBM Plex Sans',sans-serif;
+}
+
+html,body,#root{height:100%;overflow:hidden;}
+
+body{
+  background:var(--bg0);
+  color:var(--text);
+  font-family:var(--sans);
+  font-size:14px;
+  display:flex;
+  flex-direction:column;
+}
+
+/* scanline overlay */
+body::after{
+  content:'';
+  position:fixed;inset:0;
+  background:repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0,0,0,0.03) 2px,
+    rgba(0,0,0,0.03) 4px
+  );
+  pointer-events:none;
+  z-index:9999;
+}
+
+/* ── TOPBAR ─────────────────────────────────────────────────────────── */
+.topbar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 24px;
+  height:48px;
+  background:var(--bg1);
+  border-bottom:1px solid var(--line);
+  flex-shrink:0;
+  font-family:var(--mono);
+}
+
+.topbar-left{display:flex;align-items:center;gap:16px;}
+
+.logo{
+  display:flex;align-items:center;gap:10px;
+  font-size:13px;font-weight:600;
+  letter-spacing:0.08em;
+  color:var(--accent);
+}
+
+.logo-bracket{color:var(--text3);font-size:15px;}
+
+.topbar-sep{
+  width:1px;height:20px;
+  background:var(--line2);
+}
+
+.topbar-label{
+  font-size:10px;font-weight:500;
+  color:var(--text3);
+  letter-spacing:0.15em;text-transform:uppercase;
+}
+
+.topbar-right{
+  display:flex;align-items:center;gap:12px;
+}
+
+.tag{
+  padding:3px 9px;
+  border:1px solid;
+  border-radius:2px;
+  font-size:10px;font-weight:500;
+  font-family:var(--mono);
+  letter-spacing:0.05em;
+}
+.tag-blue{color:var(--accent);border-color:rgba(0,212,255,0.25);background:rgba(0,212,255,0.05);}
+.tag-green{color:var(--green);border-color:rgba(0,230,118,0.25);background:rgba(0,230,118,0.04);}
+.tag-amber{color:var(--amber);border-color:rgba(255,179,0,0.25);background:rgba(255,179,0,0.04);}
+
+.live-dot{
+  width:6px;height:6px;border-radius:50%;
+  background:var(--green);
+  box-shadow:0 0 6px var(--green);
+  animation:pulse 2s ease-in-out infinite;
+}
+@keyframes pulse{0%,100%{opacity:1;box-shadow:0 0 6px var(--green);}
+  50%{opacity:.6;box-shadow:0 0 12px var(--green);}}
+
+/* ── MAIN LAYOUT ─────────────────────────────────────────────────────── */
+.layout{
+  flex:1;display:flex;
+  overflow:hidden;
+  min-height:0;
+}
+
+/* ── LEFT PANEL ─────────────────────────────────────────────────────── */
+.left-panel{
+  width:224px;min-width:224px;
+  background:var(--bg1);
+  border-right:1px solid var(--line);
+  display:flex;flex-direction:column;
+  overflow:hidden;
+}
+
+.panel-section{
+  padding:14px 16px 6px;
+  font-size:9px;font-weight:600;
+  color:var(--text3);
+  letter-spacing:0.2em;text-transform:uppercase;
+  font-family:var(--mono);
+}
+
+.cmd-item{
+  display:flex;align-items:center;gap:10px;
+  padding:8px 14px;
+  cursor:pointer;
+  border-left:2px solid transparent;
+  transition:all 0.1s ease;
+  font-size:12px;
+  color:var(--text2);
+}
+.cmd-item:hover{
+  background:var(--bg2);
+  border-left-color:var(--accent);
+  color:var(--text);
+}
+
+.cmd-item-icon{
+  font-size:13px;width:18px;text-align:center;flex-shrink:0;
+}
+
+.cmd-item-label{font-family:var(--sans);font-size:12px;}
+
+.cmd-item-kbd{
+  margin-left:auto;
+  font-family:var(--mono);font-size:9px;
+  color:var(--text3);
+  background:var(--bg3);
+  border:1px solid var(--line2);
+  border-radius:2px;
+  padding:1px 5px;
+}
+
+.divider{
+  height:1px;
+  background:var(--line);
+  margin:8px 0;
+}
+
+/* status block */
+.status-block{
+  margin-top:auto;
+  padding:12px 14px;
+  border-top:1px solid var(--line);
+  font-family:var(--mono);font-size:10px;
+}
+
+.status-row{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:3px 0;
+  color:var(--text2);
+}
+
+.status-key{color:var(--text3);}
+.status-val{color:var(--accent);}
+.status-val.ok{color:var(--green);}
+.status-val.warn{color:var(--amber);}
+
+/* ── CHAT AREA ───────────────────────────────────────────────────────── */
+.chat-area{
+  flex:1;display:flex;flex-direction:column;
+  min-width:0;overflow:hidden;
+}
+
+/* ── MESSAGES ────────────────────────────────────────────────────────── */
+.messages{
+  flex:1;overflow-y:auto;
+  padding:24px 28px;
+  display:flex;flex-direction:column;
+  gap:18px;
+  scroll-behavior:smooth;
+}
+.messages::-webkit-scrollbar{width:3px;}
+.messages::-webkit-scrollbar-track{background:transparent;}
+.messages::-webkit-scrollbar-thumb{background:var(--line2);border-radius:1px;}
+
+/* message row */
+.mrow{
+  display:flex;gap:12px;
+  animation:fadeIn 0.2s ease both;
+}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
+
+.mrow.user{flex-direction:row-reverse;}
+
+.avatar{
+  width:28px;height:28px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--mono);font-size:10px;font-weight:600;
+  border-radius:2px;
+  margin-top:2px;
+}
+.avatar.ai{
+  background:var(--bg3);
+  border:1px solid var(--accent2);
+  color:var(--accent);
+}
+.avatar.user{
+  background:var(--bg3);
+  border:1px solid var(--line2);
+  color:var(--text2);
+}
+
+.bubble{
+  max-width:74%;
+  padding:12px 16px;
+  border-radius:2px;
+  line-height:1.7;
+  font-size:13px;
+}
+
+.bubble.ai{
+  background:var(--bg2);
+  border:1px solid var(--line);
+  border-top-left-radius:0;
+  color:var(--text);
+}
+.bubble.user{
+  background:var(--bg3);
+  border:1px solid var(--line2);
+  border-top-right-radius:0;
+  color:var(--text);
+  font-family:var(--mono);font-size:12px;
+}
+
+/* special bubble types */
+.bubble.thinking{
+  background:rgba(0,212,255,0.04);
+  border:1px solid rgba(0,212,255,0.15);
+  color:var(--accent);
+  font-family:var(--mono);font-size:11px;
+  display:flex;align-items:center;gap:10px;
+}
+
+.bubble.step{
+  background:rgba(0,230,118,0.03);
+  border:1px solid rgba(0,230,118,0.12);
+  color:var(--green2);
+  font-family:var(--mono);font-size:11px;
+  padding:8px 14px;
+}
+.bubble.step::before{content:'✓ ';}
+
+.bubble.error{
+  background:rgba(255,82,82,0.05);
+  border:1px solid rgba(255,82,82,0.2);
+  color:var(--red);
+  font-family:var(--mono);font-size:11px;
+}
+
+/* ── MARKDOWN INSIDE BUBBLES ─────────────────────────────────────────── */
+.bubble.ai h1,.bubble.ai h2{
+  font-size:13px;font-weight:600;
+  color:var(--text);
+  margin:12px 0 6px;
+  font-family:var(--mono);
+  letter-spacing:0.04em;
+  text-transform:uppercase;
+  font-size:10px;
+  color:var(--accent);
+}
+.bubble.ai h2:first-child{margin-top:0;}
+
+.bubble.ai strong{color:var(--text);font-weight:600;}
+.bubble.ai em{color:var(--text2);font-style:normal;opacity:.8;}
+
+.bubble.ai table{
+  width:100%;border-collapse:collapse;
+  margin:10px 0;font-family:var(--mono);font-size:11px;
+}
+.bubble.ai th{
+  background:var(--bg3);padding:6px 10px;
+  text-align:left;font-weight:600;
+  color:var(--text2);
+  border-bottom:1px solid var(--line2);
+  font-size:9px;text-transform:uppercase;letter-spacing:.12em;
+}
+.bubble.ai td{
+  padding:6px 10px;
+  border-bottom:1px solid var(--line);
+  color:var(--text);
+  font-size:11px;
+}
+.bubble.ai tr:last-child td{border-bottom:none;}
+
+.bubble.ai code{
+  background:var(--bg3);
+  padding:1px 5px;border-radius:2px;
+  font-family:var(--mono);font-size:11px;
+  color:var(--accent);
+  border:1px solid var(--line2);
+}
+
+.bubble.ai pre{
+  background:var(--bg0);
+  border:1px solid var(--line2);
+  border-radius:2px;padding:12px;
+  margin:8px 0;overflow-x:auto;
+}
+.bubble.ai pre code{
+  background:none;border:none;padding:0;
+  font-size:11px;color:var(--green);
+}
+
+.bubble.ai ul,.bubble.ai ol{padding-left:18px;margin:6px 0;}
+.bubble.ai li{margin:3px 0;color:var(--text2);}
+.bubble.ai li strong{color:var(--text);}
+
+/* ── RESULT CARD ─────────────────────────────────────────────────────── */
+.result-card{
+  margin-top:10px;
+  border:1px solid var(--line2);
+  border-radius:2px;
+  overflow:hidden;
+  background:var(--bg1);
+}
+
+.result-card-header{
+  padding:8px 14px;
+  background:var(--bg3);
+  border-bottom:1px solid var(--line);
+  font-family:var(--mono);
+  font-size:9px;font-weight:600;
+  color:var(--text3);
+  letter-spacing:.15em;text-transform:uppercase;
+  display:flex;align-items:center;gap:8px;
+}
+
+.metrics-grid{
+  display:grid;grid-template-columns:repeat(2,1fr);
+  gap:1px;background:var(--line);
+}
+
+.metric-cell{
+  padding:14px 16px;
+  background:var(--bg1);
+}
+
+.metric-val{
+  font-family:var(--mono);font-size:26px;font-weight:600;
+  color:var(--accent);
+  line-height:1;
+}
+
+.metric-val.red{color:var(--red);}
+.metric-val.green{color:var(--green);}
+.metric-val.amber{color:var(--amber);}
+
+.metric-label{
+  font-size:9px;color:var(--text3);
+  margin-top:4px;
+  font-family:var(--mono);
+  text-transform:uppercase;letter-spacing:.12em;
+}
+
+/* ── TYPING INDICATOR ────────────────────────────────────────────────── */
+.typing{display:flex;gap:4px;padding:2px 0;}
+.typing span{
+  width:5px;height:5px;border-radius:50%;
+  background:var(--accent2);
+  animation:blink 1.2s infinite;
+}
+.typing span:nth-child(2){animation-delay:.2s;}
+.typing span:nth-child(3){animation-delay:.4s;}
+@keyframes blink{0%,80%,100%{opacity:.3;}40%{opacity:1;}}
+
+/* ── PROGRESS BAR ────────────────────────────────────────────────────── */
+.pbar{height:1px;background:var(--line);overflow:hidden;}
+.pbar-fill{
+  height:100%;
+  background:linear-gradient(90deg,var(--accent2),var(--accent));
+  animation:sweep 1.8s ease-in-out infinite alternate;
+}
+@keyframes sweep{from{width:15%;}to{width:90%;}}
+
+/* ── INPUT AREA ──────────────────────────────────────────────────────── */
+.input-area{
+  padding:16px 28px 18px;
+  background:var(--bg1);
+  border-top:1px solid var(--line);
+  flex-shrink:0;
+}
+
+.input-row{
+  display:flex;gap:10px;align-items:flex-end;
+}
+
+.input-wrap{flex:1;position:relative;}
+
+.chat-input{
+  width:100%;
+  background:var(--bg0);
+  border:1px solid var(--line2);
+  border-radius:2px;
+  padding:11px 46px 11px 14px;
+  color:var(--text);
+  font-family:var(--mono);font-size:12px;
+  outline:none;resize:none;
+  min-height:42px;max-height:120px;
+  transition:border-color .15s ease;
+  line-height:1.5;
+}
+.chat-input:focus{border-color:var(--accent2);}
+.chat-input::placeholder{color:var(--text3);}
+
+.send-btn{
+  position:absolute;right:8px;bottom:8px;
+  width:28px;height:28px;border-radius:2px;
+  background:var(--accent2);
+  border:none;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--mono);font-size:13px;color:#000;font-weight:600;
+  transition:all .15s ease;
+}
+.send-btn:hover{background:var(--accent);}
+.send-btn:disabled{opacity:.3;cursor:not-allowed;}
+
+.quick-row{
+  display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;
+}
+
+.qchip{
+  padding:4px 10px;
+  background:var(--bg0);
+  border:1px solid var(--line);
+  border-radius:2px;
+  font-size:10px;color:var(--text3);
+  cursor:pointer;font-family:var(--mono);
+  transition:all .12s ease;
+  letter-spacing:.03em;
+}
+.qchip:hover{border-color:var(--accent2);color:var(--accent);}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect,useRef,useCallback} = React;
+
+// ── Lightweight markdown renderer ─────────────────────────────────────────
+function md(text){
+  if(!text) return '';
+  return text
+    .replace(/```(\w*)\n([\s\S]*?)```/g,(_,l,c)=>
+      `<pre><code>${c.replace(/</g,'&lt;').replace(/>/g,'&gt;')}</code></pre>`)
+    .replace(/`([^`]+)`/g,'<code>$1</code>')
+    .replace(/^## (.+)$/gm,'<h2>$1</h2>')
+    .replace(/^# (.+)$/gm,'<h1>$1</h1>')
+    .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+    .replace(/_(.+?)_/g,'<em>$1</em>')
+    .replace(/\|(.+)\|\n\|[-| :]+\|\n((?:\|.+\|\n?)+)/g,(_,hdr,rows)=>{
+      const ths=hdr.split('|').filter(s=>s.trim()).map(s=>`<th>${s.trim()}</th>`).join('');
+      const trs=rows.trim().split('\n').map(r=>{
+        const tds=r.split('|').filter(s=>s.trim()).map(s=>`<td>${s.trim()}</td>`).join('');
+        return `<tr>${tds}</tr>`;
+      }).join('');
+      return `<table><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table>`;
+    })
+    .replace(/^- (.+)$/gm,'<li>$1</li>')
+    .replace(/(<li>.*<\/li>\n?)+/g,s=>`<ul>${s}</ul>`)
+    .replace(/\n\n/g,'<br/><br/>')
+    .replace(/\n(?!<)/g,'<br/>');
+}
+
+// ── Typing dots ───────────────────────────────────────────────────────────
+const Dots=()=>(
+  <div className="typing"><span/><span/><span/></div>
+);
+
+// ── Single message ────────────────────────────────────────────────────────
+const Msg=({msg})=>{
+  const isUser=msg.type==='user';
+
+  if(msg.type==='thinking') return(
+    <div className="mrow">
+      <div className="avatar ai">AI</div>
+      <div className="bubble thinking"><Dots/><span>{msg.content}</span></div>
+    </div>
+  );
+
+  if(msg.type==='step') return(
+    <div className="mrow">
+      <div className="avatar ai">AI</div>
+      <div className="bubble step">{msg.content}</div>
+    </div>
+  );
+
+  if(msg.type==='error') return(
+    <div className="mrow">
+      <div className="avatar ai">AI</div>
+      <div className="bubble error">ERR: {msg.content}</div>
+    </div>
+  );
+
+  if(msg.type==='result'&&msg.meta){
+    const m=msg.meta;
+    const fr=m.flag_rate||0;
+    return(
+      <div className="mrow">
+        <div className="avatar ai">AI</div>
+        <div style={{maxWidth:'74%'}}>
+          <div className="bubble ai"
+            dangerouslySetInnerHTML={{__html:md(msg.content)}}/>
+          <div className="result-card">
+            <div className="result-card-header">
+              <span>◈</span> pipeline output
+            </div>
+            <div className="metrics-grid">
+              <div className="metric-cell">
+                <div className="metric-val">{(m.total||0).toLocaleString()}</div>
+                <div className="metric-label">Records Analysed</div>
+              </div>
+              <div className="metric-cell">
+                <div className={`metric-val ${fr>20?'red':fr>10?'amber':'green'}`}>
+                  {m.flagged||0}
+                </div>
+                <div className="metric-label">Anomalies Flagged ({fr}%)</div>
+              </div>
+              <div className="metric-cell">
+                <div className="metric-val amber">{m.clusters||0}</div>
+                <div className="metric-label">Error Clusters</div>
+              </div>
+              <div className="metric-cell">
+                <div className="metric-val">{m.rules_generated||0}</div>
+                <div className="metric-label">Rules Generated</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return(
+    <div className={`mrow ${isUser?'user':''}`}>
+      <div className={`avatar ${isUser?'user':'ai'}`}>{isUser?'YOU':'AI'}</div>
+      <div className={`bubble ${isUser?'user':'ai'}`}
+        dangerouslySetInnerHTML={{__html:isUser?msg.content:md(msg.content)}}/>
+    </div>
+  );
+};
+
+// ── LEFT PANEL COMMANDS ───────────────────────────────────────────────────
+const CMDS=[
+  {icon:'▶',label:'Run Pipeline',      cmd:'run',          kbd:'R'},
+  {icon:'◈',label:'Status',            cmd:'status',       kbd:'S'},
+  {icon:'⚑',label:'Top Anomalies',    cmd:'top anomalies',kbd:'A'},
+  {icon:'◎',label:'Clusters',          cmd:'clusters',     kbd:'C'},
+  {icon:'▣',label:'Validation Rules',  cmd:'rules',        kbd:'V'},
+  {icon:'▤',label:'Audit Report',      cmd:'report',       kbd:'P'},
+  {icon:'◻',label:'Clean Summary',     cmd:'clean',        kbd:null},
+  {icon:'▦',label:'Dataset Stats',     cmd:'stats',        kbd:null},
+  {icon:'?',label:'Help',              cmd:'help',         kbd:'H'},
+];
+
+const QUICK=['run','top anomalies','rules','report','clean','stats'];
+
+// ── MAIN APP ──────────────────────────────────────────────────────────────
+function App(){
+  const [msgs,setMsgs]       = useState([]);
+  const [input,setInput]     = useState('');
+  const [connected,setConn]  = useState(false);
+  const [running,setRunning] = useState(false);
+  const [lastResult,setLast] = useState(null);
+
+  const wsRef   = useRef(null);
+  const endRef  = useRef(null);
+  const inRef   = useRef(null);
+
+  useEffect(()=>{ endRef.current?.scrollIntoView({behavior:'smooth'}); },[msgs]);
+
+  const connect=useCallback(()=>{
+    const proto=location.protocol==='https:'?'wss':'ws';
+    const ws=new WebSocket(`${proto}://${location.host}/ws/chat`);
+    ws.onopen=()=>setConn(true);
+    ws.onmessage=e=>{
+      const d=JSON.parse(e.data);
+      setMsgs(p=>[...p,d]);
+      if(d.type==='thinking'||d.type==='step') setRunning(true);
+      if(['result','error','assistant'].includes(d.type)) setRunning(false);
+      if(d.type==='result'&&d.meta) setLast(d.meta);
+    };
+    ws.onclose=()=>{ setConn(false); setTimeout(connect,2000); };
+    ws.onerror=()=>ws.close();
+    wsRef.current=ws;
+  },[]);
+
+  useEffect(()=>{ connect(); return ()=>wsRef.current?.close(); },[]);
+
+  const send=useCallback((text)=>{
+    const t=(text||input).trim();
+    if(!t||wsRef.current?.readyState!==1) return;
+    setMsgs(p=>[...p,{type:'user',content:t}]);
+    wsRef.current.send(JSON.stringify({message:t}));
+    setInput('');
+    inRef.current?.focus();
+  },[input]);
+
+  const onKey=e=>{
+    if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}
+  };
+
+  return(
+    <>
+    {/* ── TOPBAR ───────────────────────────────────────────────── */}
+    <div className="topbar">
+      <div className="topbar-left">
+        <div className="logo">
+          <span className="logo-bracket">[</span>
+          MortgageIQ
+          <span className="logo-bracket">]</span>
+        </div>
+        <div className="topbar-sep"/>
+        <div className="topbar-label">HMDA Data Quality · AutoGen Pipeline</div>
+      </div>
+      <div className="topbar-right">
+        <span className="tag tag-blue">α = 0.40</span>
+        <span className="tag tag-amber">τ = 0.50</span>
+        <span className="tag tag-green">HMDA 2022</span>
+        <div style={{display:'flex',alignItems:'center',gap:6}}>
+          <div className={`live-dot${connected?'':''}`}
+            style={{background:connected?'var(--green)':'var(--amber)',
+                    boxShadow:`0 0 6px ${connected?'var(--green)':'var(--amber)'}`}}/>
+          <span style={{fontFamily:'var(--mono)',fontSize:10,
+                        color:connected?'var(--green)':'var(--amber)'}}>
+            {connected?'CONNECTED':'RECONNECTING'}
+          </span>
+        </div>
+      </div>
+    </div>
+
+    {/* ── LAYOUT ───────────────────────────────────────────────── */}
+    <div className="layout">
+
+      {/* ── LEFT PANEL ─────────────────────────────────────────── */}
+      <div className="left-panel">
+        <div className="panel-section">Commands</div>
+        {CMDS.map(c=>(
+          <div key={c.cmd} className="cmd-item" onClick={()=>send(c.cmd)}>
+            <span className="cmd-item-icon">{c.icon}</span>
+            <span className="cmd-item-label">{c.label}</span>
+            {c.kbd&&<span className="cmd-item-kbd">{c.kbd}</span>}
+          </div>
+        ))}
+
+        <div className="divider"/>
+
+        <div className="status-block">
+          <div className="status-row">
+            <span className="status-key">dataset</span>
+            <span className="status-val">HMDA 2022</span>
+          </div>
+          <div className="status-row">
+            <span className="status-key">source</span>
+            <span className="status-val">CFPB API</span>
+          </div>
+          <div className="status-row">
+            <span className="status-key">model</span>
+            <span className="status-val">gpt-4o-mini</span>
+          </div>
+          <div className="status-row">
+            <span className="status-key">records</span>
+            <span className={`status-val ${lastResult?'ok':''}`}>
+              {lastResult?lastResult.total.toLocaleString():'—'}
+            </span>
+          </div>
+          <div className="status-row">
+            <span className="status-key">flagged</span>
+            <span className={`status-val ${lastResult&&lastResult.flag_rate>15?'warn':lastResult?'ok':''}`}>
+              {lastResult?`${lastResult.flagged} (${lastResult.flag_rate}%)`:'—'}
+            </span>
+          </div>
+          <div className="status-row">
+            <span className="status-key">rules</span>
+            <span className="status-val">
+              {lastResult?lastResult.rules_generated:'—'}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* ── CHAT AREA ───────────────────────────────────────────── */}
+      <div className="chat-area">
+        {running&&<div className="pbar"><div className="pbar-fill"/></div>}
+
+        <div className="messages">
+          {msgs.map((m,i)=><Msg key={i} msg={m}/>)}
+          <div ref={endRef}/>
+        </div>
+
+        <div className="input-area">
+          <div className="input-row">
+            <div className="input-wrap">
+              <textarea
+                ref={inRef}
+                className="chat-input"
+                placeholder="type a command or ask about your mortgage data…"
+                value={input}
+                onChange={e=>setInput(e.target.value)}
+                onKeyDown={onKey}
+                rows={1}
+                onInput={e=>{
+                  e.target.style.height='auto';
+                  e.target.style.height=Math.min(e.target.scrollHeight,120)+'px';
+                }}
+              />
+              <button className="send-btn"
+                onClick={()=>send()}
+                disabled={!input.trim()||!connected}>
+                ↑
+              </button>
+            </div>
+          </div>
+          <div className="quick-row">
+            {QUICK.map(q=>(
+              <button key={q} className="qchip" onClick={()=>send(q)}>{q}</button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+    </div>
+    </>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>

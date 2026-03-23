@@ -1,0 +1,9 @@
+autogen-agentchat>=0.4.0
+autogen-ext[openai]>=0.4.0
+openai>=1.30.0
+pandas>=2.0.0
+dask[dataframe]>=2024.1.0
+numpy>=1.26.0
+scikit-learn>=1.4.0
+requests>=2.32.0
+python-dotenv>=1.0.0
